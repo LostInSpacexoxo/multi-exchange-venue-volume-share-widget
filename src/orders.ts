@@ -327,7 +327,7 @@ export async function planOrder({ asset, venue, side, usd, live = false, confirm
   if (!auth || !id) return { ...plan, used, state: "dry-run" as const }
   try {
     const result = await place(plan, auth)
-    submitted(id, result.remote, result.filled)
+    submitted(id, result.remote, result.filled, auth.owner, venue, plan.symbol)
     return { ...plan, used, id, state: result.filled ? ("filled" as const) : ("open" as const) }
   } catch {
     throw Error(

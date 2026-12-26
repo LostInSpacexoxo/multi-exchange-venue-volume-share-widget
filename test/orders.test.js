@@ -213,10 +213,12 @@ test("rolling hour and UTC day include closed and ambiguous reservations", async
   t.mock.method(Date, "now", () => now)
   const reserve = () => budget(plan, 10000, "owner")
   const { submitted } = await import("../dist/journal.js")
-  for (let i = 0; i < 2; i++) submitted(reserve().id, String(i), true)
+  for (let i = 0; i < 2; i++)
+    submitted(reserve().id, String(i), true, "owner", plan.venue, plan.symbol)
   assert.throws(reserve, /hourly/)
   now += 3600001
-  for (let i = 2; i < 4; i++) submitted(reserve().id, String(i), true)
+  for (let i = 2; i < 4; i++)
+    submitted(reserve().id, String(i), true, "owner", plan.venue, plan.symbol)
   now += 3600001
   reserve()
   assert.throws(reserve, /daily/)
@@ -249,4 +251,20 @@ test("Hyperliquid fee approval is preserved when not previously approved", async
     .find((x) => x.action.type === "approveBuilderFee")
   assert.equal(approval.action.maxFeeRate, "0.1%")
   assert.ok(approval.signature.r)
+})
+
+test("a changed exchange ID cannot redirect cancellation", async (t) => {
+  const req = setup(t, "binance")
+  const calls = await mock(t, (c) => response(c, "binance"))
+  const { id } = await planOrder(req)
+  const { DatabaseSync } = await import("node:sqlite")
+  const db = new DatabaseSync(join(process.env.HOME, ".volume-share", "orders.sqlite"))
+  db.prepare("UPDATE orders SET remote=? WHERE id=?").run("456", id)
+  db.close()
+  const before = calls.length
+  await assert.rejects(
+    cancelOwned({ id, venue: "binance", live: true, confirm: "CANCEL" }),
+    /owned/,
+  )
+  assert.equal(calls.length, before)
 })
