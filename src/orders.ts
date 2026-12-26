@@ -83,31 +83,27 @@ async function place({ venue, symbol, side, price, quantity }: Wire, auth: Crede
   const direction = side === "buy" ? "BUY" : "SELL"
   switch (venue) {
     case "binance": {
-      const r = await c
-        .binance()
-        .submitNewOrder({
-          symbol,
-          side: direction,
-          type: "LIMIT",
-          timeInForce: "GTC",
-          price,
-          quantity,
-          newOrderRespType: "RESULT",
-        })
+      const r = await c.binance().submitNewOrder({
+        symbol,
+        side: direction,
+        type: "LIMIT",
+        timeInForce: "GTC",
+        price,
+        quantity,
+        newOrderRespType: "RESULT",
+      })
       return accepted(r.orderId, r.status === "FILLED")
     }
     case "bybit": {
-      const r = await c
-        .bybit()
-        .submitOrder({
-          category: "spot",
-          symbol,
-          side: side === "buy" ? "Buy" : "Sell",
-          orderType: "Limit",
-          qty: quantity,
-          price,
-          timeInForce: "GTC",
-        })
+      const r = await c.bybit().submitOrder({
+        category: "spot",
+        symbol,
+        side: side === "buy" ? "Buy" : "Sell",
+        orderType: "Limit",
+        qty: quantity,
+        price,
+        timeInForce: "GTC",
+      })
       return accepted(r.retCode === 0 ? r.result.orderId : null)
     }
     case "bitget": {
@@ -117,69 +113,59 @@ async function place({ venue, symbol, side, price, quantity }: Wire, auth: Crede
       return accepted(r.code === "00000" ? r.data.orderId : null)
     }
     case "coinbase": {
-      const r = await c
-        .coinbase()
-        .submitOrder({
-          product_id: symbol,
-          side: direction,
-          order_configuration: {
-            limit_limit_gtc: { base_size: quantity, limit_price: price, post_only: false },
-          },
-        })
+      const r = await c.coinbase().submitOrder({
+        product_id: symbol,
+        side: direction,
+        order_configuration: {
+          limit_limit_gtc: { base_size: quantity, limit_price: price, post_only: false },
+        },
+      })
       return accepted(r.success ? r.success_response?.order_id : null)
     }
     case "gateio": {
-      const r = await c
-        .gateio()
-        .submitSpotOrder({
-          currency_pair: symbol,
-          side,
-          price,
-          amount: quantity,
-          type: "limit",
-          time_in_force: "gtc",
-        })
+      const r = await c.gateio().submitSpotOrder({
+        currency_pair: symbol,
+        side,
+        price,
+        amount: quantity,
+        type: "limit",
+        time_in_force: "gtc",
+      })
       return accepted(r.id, r.status === "closed")
     }
     case "kucoin": {
-      const r = await c
-        .kucoin()
-        .submitHFOrder({
-          symbol,
-          side,
-          price,
-          size: quantity,
-          type: "limit",
-          timeInForce: "GTC",
-          clientOid: randomUUID(),
-        })
+      const r = await c.kucoin().submitHFOrder({
+        symbol,
+        side,
+        price,
+        size: quantity,
+        type: "limit",
+        timeInForce: "GTC",
+        clientOid: randomUUID(),
+      })
       return accepted(r.code === "200000" ? r.data.orderId : null)
     }
     case "okx": {
       const r = one(
-        await c
-          .okx()
-          .submitOrder({
-            instId: symbol,
-            tdMode: "cash",
-            side,
-            ordType: "limit",
-            sz: quantity,
-            px: price,
-          }),
+        await c.okx().submitOrder({
+          instId: symbol,
+          tdMode: "cash",
+          side,
+          ordType: "limit",
+          sz: quantity,
+          px: price,
+        }),
       )
       return accepted(r.sCode === "0" ? r.ordId : null)
     }
     case "htx": {
-      const r = await c
-        .htx()
-        .submitOrder({
-          "account-id": c.account,
-          symbol,
-          type: `${side}-limit`,
-          amount: quantity,
-          price,
-        })
+      const r = await c.htx().submitOrder({
+        "account-id": c.account,
+        symbol,
+        type: `${side}-limit`,
+        amount: quantity,
+        price,
+      })
       return accepted(r.status === "ok" ? r.data : null)
     }
     case "kraken": {
