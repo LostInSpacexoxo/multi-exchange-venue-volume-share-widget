@@ -9,6 +9,10 @@ import { cancelOwned, planOrder } from "../dist/orders.js"
 import { fixture, mock } from "./mock.js"
 
 function setup(t, venue) {
+  process.argv.push("--live")
+  t.after(() => {
+    process.argv.pop()
+  })
   const home = mkdtempSync(join(tmpdir(), "volume-test-"))
   process.env.HOME = home
   t.after(() => rmSync(home, { recursive: true, force: true }))
@@ -38,6 +42,8 @@ function response(c, venue) {
   }
   if (c.path === "/exchange") {
     const { action } = JSON.parse(c.body)
+    if (action.type === "cancel")
+      return { status: "ok", response: { type: "cancel", data: { statuses: ["success"] } } }
     return {
       status: "ok",
       response:
@@ -46,8 +52,13 @@ function response(c, venue) {
           : { type: "default" },
     }
   }
-  if (venue === "coinbase") return { success: true, success_response: { order_id: "123" } }
-  if (venue === "kraken") return { error: [], result: { txid: ["123"] } }
+  if (venue === "coinbase")
+    return {
+      success: true,
+      success_response: { order_id: "123" },
+      results: [{ success: true, order_id: "123" }],
+    }
+  if (venue === "kraken") return { error: [], result: { txid: ["123"], count: 1 } }
   return {
     orderId: 123,
     order_id: "123",
@@ -62,7 +73,14 @@ function response(c, venue) {
         : venue === "htx"
           ? "123"
           : { orderId: "123" },
-    status: venue === "htx" ? "ok" : "PARTIALLY_FILLED",
+    status:
+      venue === "htx"
+        ? "ok"
+        : c.method === "DELETE"
+          ? venue === "binance"
+            ? "CANCELED"
+            : "cancelled"
+          : "PARTIALLY_FILLED",
     success: true,
     success_response: { order_id: "123" },
     error: [],
@@ -128,6 +146,17 @@ for (const venue of venues)
         })
       }
     }
+    const count = calls.length
+    const cancel = await cancelOwned({ venue, id: result.id, live: true, confirm: "CANCEL" })
+    assert.ok(["closed", "cancelling"].includes(cancel.state))
+    const sent = calls
+      .slice(count)
+      .find(
+        (x) =>
+          x.path !== "/info" &&
+          (x.path !== "/exchange" || JSON.parse(x.body).action.type === "cancel"),
+      )
+    assert.ok([sent.path, sent.body, sent.query.toString()].some((x) => x.includes("123")))
   })
 
 test("dry run, confirmation and market safeguards", async (t) => {
@@ -193,4 +222,31 @@ test("rolling hour and UTC day include closed and ambiguous reservations", async
   assert.throws(reserve, /daily/)
   now = start + 4 * 3600000
   assert.equal(reserve().used.day, 0)
+})
+
+test("ESM live execution requires process opt-in", async () => {
+  await assert.rejects(
+    planOrder({
+      asset: "BTC",
+      side: "buy",
+      venue: "binance",
+      usd: 20,
+      live: true,
+      confirm: "PLACE",
+    }),
+    /startup/,
+  )
+})
+test("Hyperliquid fee approval is preserved when not previously approved", async (t) => {
+  const req = setup(t, "hyperliquid")
+  const calls = await mock(t, (c) =>
+    c.path === "/info" && JSON.parse(c.body).type === "maxBuilderFee" ? 0 : response(c, req.venue),
+  )
+  await planOrder(req)
+  const approval = calls
+    .filter((c) => c.path === "/exchange")
+    .map((c) => JSON.parse(c.body))
+    .find((x) => x.action.type === "approveBuilderFee")
+  assert.equal(approval.action.maxFeeRate, "0.1%")
+  assert.ok(approval.signature.r)
 })

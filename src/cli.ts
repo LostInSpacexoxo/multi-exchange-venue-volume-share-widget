@@ -60,7 +60,17 @@ async function main([command, ...args]: string[]) {
   function print(value: object, rows: Record<string, unknown>[] = [{ ...value }]) {
     if (format === "json") console.log(JSON.stringify(value, null, 2))
     else if (format === "csv") console.log(csv(rows))
-    else console.table(rows)
+    else
+      console.table(
+        rows.map((row) =>
+          Object.fromEntries(
+            Object.entries(row).map(([key, v]) => [
+              key,
+              v && typeof v === "object" ? JSON.stringify(v) : v,
+            ]),
+          ),
+        ),
+      )
   }
   switch (command) {
     case "snapshot": {

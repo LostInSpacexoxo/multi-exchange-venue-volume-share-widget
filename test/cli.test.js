@@ -22,3 +22,21 @@ test("spreadsheet formula escaping covers header and cells", () => {
   }
   assert.equal(csv([{ name: 'hello,"x"' }]), '"name"\r\n"hello,""x"""')
 })
+
+test("snapshot, completed history and order planning from the CLI", () => {
+  function cli(...args) {
+    const output = spawnSync(
+      process.execPath,
+      ["--import", "./test/cli-fixtures.js", "dist/cli.js", ...args, "--format", "json"],
+      { encoding: "utf8" },
+    )
+    assert.equal(output.status, 0, output.stderr)
+    return JSON.parse(output.stdout)
+  }
+  assert.equal(cli("snapshot").covered, 10)
+  assert.equal(cli("history", "--hours", "1")[0].totalBase, 4)
+  const dry = cli("plan-order", "--venue", "binance", "--side", "sell", "--usd", "30")
+  assert.equal(dry.state, "dry-run")
+  assert.equal(dry.price, "1000.2")
+  assert.equal(dry.quantity, "0.029")
+})

@@ -110,6 +110,7 @@ export function fixture({ path, body, query }, priority) {
   if (path.includes("/market/products/"))
     return {
       product_id,
+      future_product_details: { contract_size: "1" },
       quote_currency_id: "USD",
       volume_24h: base("coinbase"),
       price: "1000",

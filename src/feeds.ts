@@ -166,6 +166,7 @@ export async function feed(venue: Venue, { asset, market }: Query): Promise<Feed
         symbol: product_id,
         quote: t.quote_currency_id === "USD" ? "USD" : "USDC",
         base: t.volume_24h,
+        multiplier: perp ? positive(t.future_product_details?.contract_size) : undefined,
         last: t.price,
         rules: {
           tick: t.price_increment ?? t.quote_increment,
@@ -251,6 +252,7 @@ export async function feed(venue: Venue, { asset, market }: Query): Promise<Feed
           base: t.volumeOf24h,
           turnover: t.turnoverOf24h,
           last: t.markPrice,
+          priceSource: "mark",
           candles: async () =>
             (await c.getKlines({ ...p, granularity: 60, from: start })).data.map((k) => [
               k[0],
@@ -405,7 +407,8 @@ export async function feed(venue: Venue, { asset, market }: Query): Promise<Feed
         symbol: p.pair,
         quote: "USD",
         base: t.v[1],
-        turnover: Number(t.v[1]) * Number(t.p[1]),
+        last: t.p[1],
+        priceSource: "24h VWAP",
         rules: {
           tick: info.tick_size ?? unit(info.pair_decimals),
           step: unit(info.lot_decimals),
@@ -434,6 +437,7 @@ export async function feed(venue: Venue, { asset, market }: Query): Promise<Feed
           base: t?.dayBaseVlm,
           turnover: t?.dayNtlVlm,
           last: t?.markPx,
+          priceSource: "mark",
           candles: () => candles(asset),
         }
       }
@@ -442,6 +446,7 @@ export async function feed(venue: Venue, { asset, market }: Query): Promise<Feed
       const usdc = one(m.tokens, (x) => x.name === "USDC")
       const pair = one(m.universe, (x) => x.tokens[0] === base.index && x.tokens[1] === usdc.index)
       const coin = pair.name
+      active(coin === `@${pair.index}` || coin === `${base.name}/USDC`)
       const t = one(ctx, (x) => x.coin === coin)
       return {
         symbol: coin,
@@ -449,6 +454,7 @@ export async function feed(venue: Venue, { asset, market }: Query): Promise<Feed
         base: t.dayBaseVlm,
         turnover: t.dayNtlVlm,
         last: t.markPx,
+        priceSource: "mark",
         rules: {
           tick: unit(8 - base.szDecimals),
           step: unit(base.szDecimals),

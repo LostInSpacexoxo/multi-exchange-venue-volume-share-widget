@@ -49,6 +49,7 @@ export interface Observation {
   base: unknown
   turnover?: unknown
   last?: unknown
+  priceSource?: "mark" | "24h VWAP"
   timestamp?: unknown
   multiplier?: number
 }
@@ -67,7 +68,7 @@ export function normalize(o: Observation, now: number) {
     observedAt,
     conversion: [
       o.multiplier ? `contracts × ${o.multiplier}` : "base units",
-      estimated ? "base × last" : "reported turnover",
+      estimated ? `base × ${o.priceSource ?? "last"}` : "reported turnover",
       o.quote === "USD" ? "USD" : `${o.quote} ≈ USD at 1:1`,
     ].join(", "),
   }

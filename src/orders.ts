@@ -45,7 +45,7 @@ function credentials(venue: Venue) {
     return v
   }
   const apiKey = venue === "hyperliquid" ? "" : read("API_KEY")
-  const apiSecret = read(venue === "hyperliquid" ? "PRIVATE_KEY" : "API_SECRET")
+  const apiSecret = venue === "hyperliquid" ? read("PRIVATE_KEY") : read("API_SECRET")
   const apiPass = ["bitget", "kucoin", "okx"].includes(venue) ? read("PASSPHRASE") : ""
   const account = venue === "htx" ? read("ACCOUNT_ID") : ""
   const owner = createHash("sha256")
@@ -192,11 +192,16 @@ function acknowledged(ok: boolean, final = false) {
   if (!ok) throw Error("Cancellation not acknowledged")
   return final
 }
+function numericId(id: string) {
+  const n = Number(id)
+  if (!Number.isSafeInteger(n) || n <= 0 || String(n) !== id) throw Error("Unsafe order ID")
+  return n
+}
 async function cancel(venue: Venue, symbol: string, id: string, auth: Credentials) {
   const c = clients(auth)
   switch (venue) {
     case "binance": {
-      const r = await c.binance().cancelOrder({ symbol, orderId: Number(id) })
+      const r = await c.binance().cancelOrder({ symbol, orderId: numericId(id) })
       return acknowledged(String(r.orderId) === id && r.status === "CANCELED", true)
     }
     case "bybit": {
@@ -232,7 +237,7 @@ async function cancel(venue: Venue, symbol: string, id: string, auth: Credential
       return acknowledged(r.result.count === 1, !r.result.pending)
     }
     case "hyperliquid": {
-      const r = await c.hyperliquid().cancelOrders({ cancels: [{ a: symbol, o: Number(id) }] })
+      const r = await c.hyperliquid().cancelOrders({ cancels: [{ a: symbol, o: numericId(id) }] })
       return acknowledged(r.status === "ok" && one(r.response.data.statuses) === "success", true)
     }
   }
@@ -240,6 +245,8 @@ async function cancel(venue: Venue, symbol: string, id: string, auth: Credential
 function authorize(venue: Venue, live: boolean, confirm: string | undefined, action: string) {
   if (!venues.includes(venue)) throw Error("Unknown venue")
   if (live !== true) return
+  if (!process.argv.slice(2).includes("--live"))
+    throw Error("Live execution requires the --live startup flag")
   if (confirm !== action) throw Error(`Explicit --confirm ${action} required`)
   return credentials(venue)
 }
@@ -299,7 +306,7 @@ export async function planOrder({ asset, venue, side, usd, live = false, confirm
     venue,
     symbol: row.symbol,
     side,
-    type: "limit",
+    type: "limit" as const,
     price: price.toFixed(),
     quantity: quantity.toFixed(),
     notional: cost.toFixed(),
@@ -307,6 +314,11 @@ export async function planOrder({ asset, venue, side, usd, live = false, confirm
     rank: row.rank,
     coverage: data.covered,
     spreadBps: spread.toFixed(3),
+    maxSpreadBps: 25,
+    tick: tick.toFixed(),
+    step: step.toFixed(),
+    minQty: String(rules.minQty ?? 0),
+    minCost: String(rules.minCost ?? 0),
     depth: liquidity.toFixed(),
     bookAgeMs: age,
     caps: { ...caps },
