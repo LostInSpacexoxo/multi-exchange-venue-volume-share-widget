@@ -232,7 +232,10 @@ export async function feed(venue: Venue, { asset, market }: Query): Promise<Feed
           step: unit(info.amount_precision),
           minQty: info.min_base_amount,
           minCost: info.min_quote_amount,
-          book: () => c.getSpotOrderBook(p),
+          book: async () => {
+            const b = await c.getSpotOrderBook(p)
+            return { ...b, timestamp: b.update }
+          },
         },
         candles: async () =>
           (await c.getSpotCandles({ ...p, interval: "1h", limit: 26 }))

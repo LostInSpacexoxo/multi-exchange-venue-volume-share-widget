@@ -90,3 +90,20 @@ test("iframe snippet loads standalone demo and honors settings", async (t) => {
     ["ETH", "perp"],
   )
 })
+
+test("cache expires when an included venue becomes stale", async (t) => {
+  let now = Date.now()
+  t.mock.method(Date, "now", () => now)
+  const timestamp = now - 119000
+  await mock(t, (c) => {
+    const data = fixture(c)
+    return c.path.endsWith("24hr") ? { ...data, closeTime: timestamp } : data
+  })
+  const server = await serve(0)
+  t.after(() => server.close())
+  const read = async () =>
+    (await fetch(`http://127.0.0.1:${server.address().port}/api/snapshot`)).json()
+  assert.equal((await read()).covered, 10)
+  now += 2000
+  assert.equal((await read()).covered, 9)
+})

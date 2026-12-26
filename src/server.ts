@@ -1,7 +1,7 @@
 import { once } from "node:events"
 import { readFileSync } from "node:fs"
 import { createServer } from "node:http"
-import { type Asset, type Market, type Query, validate } from "./domain.js"
+import { type Asset, freshness, type Market, type Query, validate } from "./domain.js"
 import { type Snapshot, snapshot } from "./market.js"
 
 export type Theme = "light" | "dark"
@@ -14,6 +14,7 @@ export function embed(
   const url = new URL(base)
   if (
     !["https:", "http:"].includes(url.protocol) ||
+    !/^[a-z0-9.:[\]-]+$/i.test(url.host) ||
     url.username ||
     url.password ||
     url.href !== `${url.origin}/` ||
@@ -68,6 +69,10 @@ export async function serve(port = 8787) {
         cache.set(key, entry)
       }
       const data = await entry.data
+      // A near-stale ticker must expire before the usual cache lifetime.
+      for (const row of data.rows) {
+        if (row.status === "ok") entry.until = Math.min(entry.until, row.observedAt + freshness)
+      }
       send(200, "application/json", JSON.stringify(data))
     } catch {
       send(400, "text/plain", "Invalid request")

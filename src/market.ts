@@ -20,8 +20,6 @@ export async function snapshot(query: Query = { asset: "BTC", market: "spot" }) 
         const data = await feed(venue, query)
         const now = Date.now()
         const volume = normalize(data, now)
-        if (now - volume.observedAt > freshness)
-          return { venue, status: "stale", observedAt: volume.observedAt }
         return { venue, status: "ok", ...volume }
       } catch {
         return { venue, status: "unavailable" }
